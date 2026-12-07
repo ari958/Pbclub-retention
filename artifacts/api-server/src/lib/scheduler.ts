@@ -1,5 +1,7 @@
 // @ts-ignore — plain JS module
 import { importAllPlayers } from "../importAllPlayers.js";
+// @ts-ignore — plain JS module
+import { importPhoneNumbers } from "../importPhoneNumbers.js";
 import { autoApproveRetentionDrafts } from "./retentionAutoApprove";
 import { logWinbackResult, runWinback } from "./winback";
 import { WINBACK_PLAYBOOK_KEY } from "./winbackRules";
@@ -28,6 +30,7 @@ import { withNightlyRun, observeSyncStep, recordSyncStepMessage, recordSkippedSy
 const CLUB_ID = "c8976e15-e002-4619-bb4b-b1a70f5cd7ab";
 const JOB_NIGHTLY             = "nightly_sync";
 const JOB_IMPORT              = "import_players";
+const JOB_IMPORT_PHONES       = "import_phones";
 const JOB_EVENTS              = "sync_events";
 const JOB_CONFIDENCE_NIGHTLY  = "confidence_nightly";
 const INCREMENTAL_DAYS        = 14;
@@ -100,7 +103,7 @@ async function executeNightlyChain(todayStr?: string, incrementalDaysOverride?: 
   // The player import (especially DUPR) can take longer than the stale-job
   // threshold. Keep both job records alive independently of request progress.
   const heartbeat = setInterval(() => {
-    void Promise.all([heartbeatJob(JOB_NIGHTLY), heartbeatJob(JOB_IMPORT)]);
+    void Promise.all([heartbeatJob(JOB_NIGHTLY), heartbeatJob(JOB_IMPORT), heartbeatJob(JOB_IMPORT_PHONES)]);
   }, 30_000);
   heartbeat.unref();
   await appendJobLog(
@@ -138,6 +141,26 @@ async function executeNightlyChain(todayStr?: string, incrementalDaysOverride?: 
       await finishJob(JOB_IMPORT, wasCancelled ? "cancelled" : "error", undefined, err.message);
       await appendJobLog(JOB_IMPORT, `Nightly: player import ${wasCancelled ? "cancelled" : "failed"}: ${err.message}`);
       throw err;
+    }
+
+    // Step 1b: Phone numbers for players who have none (PodPlay's user list
+    // omits them; each is fetched per player). Without this, players who
+    // joined after the last manual phone import can never be texted.
+    // Fills only empty numbers; non-fatal.
+    try {
+      await startJob(JOB_IMPORT_PHONES);
+      const phoneStats: Record<string, number> = await observeSyncStep("Phone numbers", () => importPhoneNumbers(
+        CLUB_ID,
+        (msg: string) => /no phone in PodPlay|phone already filled/.test(msg) ? Promise.resolve() : appendJobLog(JOB_IMPORT_PHONES, msg),
+        () => isCancelled(JOB_IMPORT_PHONES),
+      ));
+      await finishJob(JOB_IMPORT_PHONES, "done", phoneStats);
+      await appendJobLog(JOB_NIGHTLY,
+        `Phone numbers — checked=${phoneStats.total ?? 0}, added=${phoneStats.updated ?? 0}, none_in_podplay=${phoneStats.skipped ?? 0}, errors=${phoneStats.errors ?? 0}`);
+    } catch (phoneError: any) {
+      await finishJob(JOB_IMPORT_PHONES, phoneError?.name === "CancelledError" ? "cancelled" : "error", undefined, phoneError?.message);
+      logger.error({ err: phoneError }, "[scheduler] nightly phone import failed (non-fatal)");
+      await appendJobLog(JOB_NIGHTLY, `Phone numbers failed (non-fatal): ${phoneError?.message ?? String(phoneError)}`);
     }
 
     // Step 2: Incremental event sync (last 14 days)
