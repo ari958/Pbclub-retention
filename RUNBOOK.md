@@ -173,6 +173,13 @@ URL and are lost; doing step 2 after 7:30pm makes that set empty.
 
 ## Changelog
 
+- **2026-12-07**: Daily approval reminder text. `src/lib/approvalReminder.ts`,
+  called from the watchdog, texts `ALERT_OPERATOR_TO` once a day from 12:40pm ET
+  (`APPROVAL_REMINDER_TIME`) when fresh drafts (under 5 days old) are waiting:
+  "N win-back texts are waiting for your approval. Approve in your Claude chat,
+  or here: <Approvals URL>". Claimed once per ET date through
+  `observeOperatorCondition('approval_reminder:<date>')`. No drafts, no text;
+  never after 8pm. Off with `APPROVAL_REMINDER=false`.
 - **2026-11-25**: Player replies are forwarded to the operator's phone.
   `src/lib/replyForwarding.ts`, called from the watchdog right after
   `alertUnmatchedInbound`, texts `ALERT_OPERATOR_TO` for each matched player
