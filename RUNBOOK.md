@@ -197,6 +197,15 @@ URL and are lost; doing step 2 after 7:30pm makes that set empty.
   after it. `approveCandidate` now refuses any text (all flows) whose named
   session starts less than 1 hour after its scheduled send
   (`assertNamedSessionAfterSend`).
+- **2026-12-07**: Root cause of "no Learn to Play texts": new players had no
+  phone numbers. PodPlay's user list omits phones; they come from the per-user
+  `/users/{id}/phone-number` call in `importPhoneNumbers.js`, which only ran
+  when triggered by hand (last 2026-10-01). Diagnostics (`GET
+  /api/retention/diagnostics/ltp`) showed 11 of 12 first-time Learn to Play
+  attendees since Nov 17 skipped for "No phone number". The nightly chain now
+  runs the phone import (Step 1b, after player import, before drafts),
+  filling only empty numbers; non-fatal; logs a summary line
+  (`Phone numbers — checked/added/none_in_podplay/errors`).
 - **2026-11-25**: Retention scorecard. `GET /api/retention/scorecard?days=7`
   (`src/lib/retentionScorecard.ts`, read-only) reports, per flow: drafted /
   sent / delivered / failed (with Twilio error codes), auto-approved, waiting,
