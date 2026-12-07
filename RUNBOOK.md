@@ -180,6 +180,23 @@ URL and are lost; doing step 2 after 7:30pm makes that set empty.
   or here: <Approvals URL>". Claimed once per ET date through
   `observeOperatorCondition('approval_reminder:<date>')`. No drafts, no text;
   never after 8pm. Off with `APPROVAL_REMINDER=false`.
+- **2026-11-25**: Player replies are forwarded to the operator's phone.
+  `src/lib/replyForwarding.ts`, called from the watchdog right after
+  `alertUnmatchedInbound`, texts `ALERT_OPERATOR_TO` for each matched player
+  reply (`sms_inbound_receipts.kind = 'reply'`): "Reply from Karen S.
+  (win-back): "..." Answer it in the dashboard: <Messages URL>". One alert per
+  receipt through `observeOperatorCondition('player_reply:<id>')`, then
+  `operator_alert_attempted_at` is set. Only replies from the last 6 hours are
+  forwarded (no backlog flood). Off with `REPLY_FORWARDING=false`. Needs
+  `ALERT_OPERATOR_TO` (E.164) set on Railway, like other operator alerts.
+- **2026-11-28**: Fixed: win-back drafts assumed the earliest legal send time
+  (8:30am on a Saturday), so a refreshed draft named an 11am session that the
+  2pm approved send would miss (Xiaocheng, caught at the check-in, not sent).
+  `winback.ts intendedSendAt` now assumes today's win-back send time
+  (`RETENTION_WINBACK_SEND_TIME`, default 14:00 ET) or the next open minute
+  after it. `approveCandidate` now refuses any text (all flows) whose named
+  session starts less than 1 hour after its scheduled send
+  (`assertNamedSessionAfterSend`).
 - **2026-11-25**: Retention scorecard. `GET /api/retention/scorecard?days=7`
   (`src/lib/retentionScorecard.ts`, read-only) reports, per flow: drafted /
   sent / delivered / failed (with Twilio error codes), auto-approved, waiting,

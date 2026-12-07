@@ -173,6 +173,7 @@ export async function runOperatorWatchdog() {
       await resolveDeliveredDispatchAlerts();
       await alertUnmatchedInbound();
       await (await import("./approvalReminder")).sendDailyApprovalReminder();
+      await (await import("./replyForwarding")).forwardPlayerReplies();
       // Lazy import avoids a module-init cycle with the per-event alert helper.
       await (await import("./smsOptouts")).alertPendingOptOutEvents();
     }
