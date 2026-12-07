@@ -4,6 +4,7 @@ import { GetRetentionReportsQueryParams, GetRetentionReportsResponse } from "@wo
 import { supabase } from "../lib/supabaseClient";
 import { requireClub, type ClubScopedRequest } from "../lib/clubResolver";
 import { loadScorecard } from "../lib/retentionScorecard";
+import { loadLtpDiagnostics } from "../lib/ltpDiagnostics";
 
 const router: IRouter = Router();
 const outcomeColumns = [
@@ -81,6 +82,18 @@ router.get("/retention/scorecard", requireClub, async (req, res) => {
   } catch (error: any) {
     req.log.error({ reason: error?.message }, "Retention scorecard failed");
     res.status(500).json({ error: "Could not build the retention scorecard" });
+  }
+});
+
+// Why did recent Learn to Play attendees get, or not get, a text? Read-only.
+router.get("/retention/diagnostics/ltp", requireClub, async (req, res) => {
+  const days = Number(req.query.days ?? 14);
+  if (!Number.isInteger(days) || days < 1 || days > 60) return void res.status(400).json({ error: "days must be 1-60" });
+  try {
+    res.json(await loadLtpDiagnostics((req as ClubScopedRequest).clubId, days));
+  } catch (error: any) {
+    req.log.error({ reason: error?.message }, "LTP diagnostics failed");
+    res.status(500).json({ error: "Could not build Learn to Play diagnostics" });
   }
 });
 
