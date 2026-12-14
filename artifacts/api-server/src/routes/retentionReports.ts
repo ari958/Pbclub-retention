@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabaseClient";
 import { requireClub, type ClubScopedRequest } from "../lib/clubResolver";
 import { loadScorecard } from "../lib/retentionScorecard";
 import { loadLtpDiagnostics } from "../lib/ltpDiagnostics";
+import { loadProgrammingHistory } from "../lib/programmingHistory";
 
 const router: IRouter = Router();
 const outcomeColumns = [
@@ -94,6 +95,23 @@ router.get("/retention/diagnostics/ltp", requireClub, async (req, res) => {
   } catch (error: any) {
     req.log.error({ reason: error?.message }, "LTP diagnostics failed");
     res.status(500).json({ error: "Could not build Learn to Play diagnostics" });
+  }
+});
+
+// Read-only programming history from PodPlay: sessions, prices, capacity, fill.
+router.get("/reports/programming-history", requireClub, async (req, res) => {
+  const from = String(req.query.from ?? "");
+  const to = String(req.query.to ?? "");
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(from) || !iso.test(to) || from > to
+    || Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 31 * 86_400_000) {
+    return void res.status(400).json({ error: "from and to must be YYYY-MM-DD, at most 31 days apart" });
+  }
+  try {
+    res.json(await loadProgrammingHistory((req as ClubScopedRequest).clubId, from, to));
+  } catch (error: any) {
+    req.log.error({ reason: error?.message }, "Programming history failed");
+    res.status(502).json({ error: `Could not read programming history: ${error?.message ?? "unknown error"}` });
   }
 });
 
